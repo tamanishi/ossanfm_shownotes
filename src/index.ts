@@ -78,12 +78,19 @@ export default {
 
       const pubDate = new Date(elm.pubDate);
 
+      // The feed sometimes spells links relatively ("/episode/320").
+      // Normalize before the duplicate check and insert, otherwise the
+      // same episode is registered again under the other spelling.
+      const link = elm.link.startsWith('/')
+        ? `https://ossan.fm${elm.link}`
+        : elm.link;
+
       const selectResult = await db
         .selectFrom('episodes')
         .select(({ fn, val, ref }) => [
           fn.count<string>('episodes.title').as('title_count')
         ])
-        .where('link', '=', elm.link)
+        .where('link', '=', link)
         .where('pubDate', '=', pubDate.toISOString())
         .executeTakeFirstOrThrow();
 
@@ -95,7 +102,7 @@ export default {
         .insertInto('episodes')
         .values({
           title: elm.title,
-          link: elm.link,
+          link: link,
           pubDate: pubDate.toISOString(),
         })
         .returning(['id'])
